@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pegasus Vardiya Takip</title>
+<meta name="claude:search" content="Havalimanı vardiya ve mola takip uygulaması. Sabah veya akşam vardiyası başlatılır, görev bölgeleri not edilir, yemek ve normal mola geri sayımla izlenir.">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9edf6;--card:#fff;--ink:#121a33;--mut:#57617f;--y:#b84a00;--m:#00738a;--acc:#e0a800;--bad:#d6204e;--line:#c9d1e6;--edge:#aab4d0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0b1024;--card:#151d3b;--ink:#eef1ff;--mut:#98a3cc;--y:#ff9f43;--m:#3ee6ff;--acc:#ffc933;--bad:#ff5c80;--line:#2a356a;--edge:#050814}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b1024;--card:#151d3b;--ink:#eef1ff;--mut:#98a3cc;--y:#ff9f43;--m:#3ee6ff;--acc:#ffc933;--bad:#ff5c80;--line:#2a356a;--edge:#050814}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Chakra Petch",system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding:16px}
+header{background:#ffc933;color:#14182b;padding:12px 18px;font-weight:700;font-size:1.2rem;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+#clock{--p:100;--c:var(--acc);width:min(270px,80vw);aspect-ratio:1;margin:20px auto;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--line) 0);padding:12px;box-shadow:0 0 36px -8px var(--c)}
+#face{height:100%;border-radius:50%;background:var(--card);display:flex;flex-direction:column;justify-content:center;text-align:center;padding:12px}
+#big{font-size:3.6rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+#sub{color:var(--mut);font-size:.95rem}
+label{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+input,button{font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:10px}
+input[type=text]{width:100%}
+button{width:100%;font-weight:700;margin:5px 0;cursor:pointer;padding:14px;box-shadow:0 4px 0 var(--edge)}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--edge)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.y{border-color:var(--y);color:var(--y)}.m{border-color:var(--m);color:var(--m)}
+.s{background:#ffc933;border-color:#ffc933;color:#14182b}
+.row{display:flex;gap:10px}
+h2{font-size:1.05rem;margin:22px 0 6px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.chips button{margin:0;padding:10px 6px;font-size:.9rem}
+.chips .on{border-color:var(--acc);box-shadow:0 0 14px -2px var(--acc)}
+ul{list-style:none;padding:0;margin:8px 0}
+li{display:flex;justify-content:space-between;gap:8px;background:var(--card);border-left:4px solid var(--acc);border-radius:6px;padding:8px 10px;margin:6px 0}
+li span:first-child{flex:1}
+.x{width:auto;margin:0;padding:0 8px;border:0;background:none;box-shadow:none;color:var(--mut)}
+.bad{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<header>Pegasus vardiya takibim</header>
+<div id="clock"><div id="face"><div id="big"></div><div id="sub"></div></div></div>
+<label>Saat (boş bırakırsan şimdi)<input type="time" id="t"></label>
+<div id="btns"></div>
+<div id="hist"></div>
+</main>
+<script>
+const D={y:45,m:15},N={y:'Yemek molası',m:'Normal mola'},K='molaTakip';
+let S=[],armed='';
+const V={s:['Sabah vardiyası','07:45','15:45'],a:['Akşam vardiyası','15:45','23:45']},Z=['Golf Arc','Golf Yönlendirme','Golf Check In','Fox Arc','Fox Yönlendirme','Echo Check In','Echo Yönlendirme','Echo Çıkış','Delta Arc','Delta Yönlendirme','Check In','Kiosk'];
+const esc=x=>x.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const dur=m=>m<60?m+' dk':Math.floor(m/60)+' sa'+(m%60?' '+m%60+' dk':'');
+function items(s){
+  const l=[...s.b.map((b,j)=>({...b,k:'b',j})),...(s.a||[]).map((a,j)=>({...a,k:'a',j}))].sort((x,y)=>x.s-y.s);
+  l.forEach((x,i)=>{if(x.k==='a')x.e=l[i+1]?l[i+1].s:s.e});
+  return l;
+}
+try{S=JSON.parse(localStorage.getItem(K))||[]}catch(e){}
+const $=i=>document.getElementById(i);
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const hm=ts=>new Date(ts).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+const cur=()=>S.length&&!S[0].e?S[0]:null;
+const open=()=>cur()&&cur().b.find(b=>!b.e);
+function when(){
+  const v=$('t').value;if(!v)return Date.now();
+  const d=new Date(),[h,m]=v.split(':');d.setHours(h,m,0,0);
+  if(d>Date.now()+6e4)d.setDate(d.getDate()-1);
+  return +d;
+}
+function act(a){
+  const t=when();let c=cur();const o=open();
+  const last=o?o.s:c?Math.max(c.s,...c.b.map(b=>b.e||b.s),...(c.a||[]).map(x=>x.s)):0;
+  if(c&&t<last-6e4){alertMsg('Bu saat önceki kayıttan erken. Saati kontrol et.');return}
+  if(a.startsWith('in-'))S.unshift({s:t,e:null,v:a.slice(3),b:[],a:[]});
+  else if(a==='area'){
+    const n=$('area').value.trim();
+    if(!n){alertMsg('Önce görev bölgesini yaz.');return}
+    if(!c){alertMsg('Önce vardiyanı başlat.');return}
+    (c.a=c.a||[]).push({n,s:t});$('area').value='';
+  }
+  else if(a==='out'){if(o)o.e=t;c.e=t}
+  else if(a==='end')o.e=t;
+  else{if(!c){c={s:t,e:null,b:[]};S.unshift(c)}c.b.push({t:a,s:t,e:null})}
+  S=S.slice(0,60);$('t').value='';save();draw();
+}
+function alertMsg(x){$('sub').textContent=x;hold=Date.now()+4000}
+let hold=0;
+function tick(){
+  if(Date.now()<hold)return;
+  const o=open(),c=cur(),big=$('big'),sub=$('sub');big.className='';const ring=(p,col)=>{$('clock').style.setProperty('--p',p);$('clock').style.setProperty('--c',col)};ring(100,'var(--acc)');
+  if(o){
+    const end=o.s+D[o.t]*6e4,left=end-Date.now(),s=Math.floor(Math.abs(left)/1000);
+    big.textContent=(left<0?'+':'')+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+    sub.textContent=left<0?'Süre aşıldı! Dönüş saati '+hm(end)+' idi':N[o.t]+', dönüş '+hm(end);
+    if(left<0)big.className='bad';
+    ring(left<0?100:100*left/(D[o.t]*6e4),left<0?'var(--bad)':'var(--'+o.t+')');
+    if(left<0&&!o.v){o.v=1;save();navigator.vibrate&&navigator.vibrate([400,200,400])}
+  }else{
+    big.textContent=hm(Date.now());
+    if(!c)sub.textContent='Vardiyanı seç';
+    else{
+      const l=items(c),x=l[l.length-1],v=V[c.v];
+      let txt=x&&x.k==='a'?x.n+', '+dur(Math.max(0,Math.floor((Date.now()-x.s)/6e4))):'Çalışıyorsun';
+      if(v){const d=new Date(c.s),[h,m]=v[2].split(':');d.setHours(h,m,0,0);const k=Math.ceil((d-Date.now())/6e4);ring(Math.max(0,Math.min(100,100*(Date.now()-c.s)/(d-c.s||1))),'var(--acc)');txt+=k>0?' · bitişe '+dur(k):' · vardiya bitti'}
+      sub.textContent=txt;
+    }
+  }
+}
+function draw(){
+  const o=open(),b=(a,x,cl='')=>`<button class="${cl}" data-a="${a}">${x}</button>`;
+  const names=[...new Set([...Z,...S.flatMap(x=>(x.a||[]).map(y=>y.n))])].slice(0,20);
+  const l=cur()?items(cur()):[],now=l.length&&l[l.length-1].k==='a'?l[l.length-1].n:'';
+  const typed=$('area')?$('area').value:'';
+  const area=`<h2>Görev bölgesi</h2><input type="text" id="area" placeholder="Örn. Golf Arc" aria-label="Görev bölgesi">${b('area','Bu görevi başlat','s')}<div class="chips">${names.map(n=>`<button data-n="${esc(n)}" class="${n===now?'on':''}">${esc(n)}</button>`).join('')}</div>`;
+  const breaks=`<div class="row">${b('y','Yemek 45 dk','y')}${b('m','Mola 15 dk','m')}</div>`;
+  $('btns').innerHTML=o?b('end','Moladan döndüm',o.t):cur()?breaks+area+'<h2>Vardiya sonu</h2>'+b('out','İşten çıktım'):
+    Object.entries(V).map(([k,v])=>b('in-'+k,v[0]+' işe başladım<br><small>'+v[1]+'–'+v[2]+'</small>','s')).join('');
+  if($('area'))$('area').value=typed;
+  $('hist').innerHTML=S.slice(0,14).map((s,i)=>{
+    const d=new Date(s.s).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
+    return `<h2>${d}</h2><div>${V[s.v]?V[s.v][0]+': ':''}giriş ${hm(s.s)}${s.e?', çıkış '+hm(s.e):''} <button class="x" data-d="${i}">${armed==i+''?'Emin misin? Sil':'Sil'}</button></div><ul>`+items(s).map(x=>{
+      const min=x.e?Math.round((x.e-x.s)/6e4):null,over=x.k==='b'&&x.e?min-D[x.t]:0,id=i+'-'+x.k+'-'+x.j;
+      return `<li><span>${x.k==='a'?esc(x.n):N[x.t]} ${hm(x.s)}${x.e?'–'+hm(x.e):''}</span><span class="${over>0?'bad':''}">${x.e?dur(min)+(over>0?' (+'+over+')':''):'sürüyor'}</span><button class="x" data-d="${id}" aria-label="Kaydı sil">${armed==id?'Sil?':'✕'}</button></li>`}).join('')+'</ul>';
+  }).join('');
+  tick();
+}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('button');if(!el)return;
+  const x=el.dataset;
+  if(x.n){$('area').value=x.n;act('area')}
+  else if(x.a)act(x.a);
+  else if(x.d){
+    if(armed===x.d){const[i,k,j]=x.d.split('-');k===undefined?S.splice(i,1):S[i][k].splice(j,1);armed='';save()}
+    else armed=x.d;
+    draw();
+  }
+});
+draw();setInterval(tick,500);
+</script>
+</body>
+</html>
